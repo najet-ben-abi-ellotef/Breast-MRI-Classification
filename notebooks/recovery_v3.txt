@@ -1,0 +1,461 @@
+
+
+============================================================
+CELLULE 98/140
+============================================================
+import numpy as np
+
+wrong_sample = None
+wrong_true_label = None
+wrong_pred_label = None
+
+# Parcourir les séquences de validation
+for x_batch, y_batch in val_dataset:
+
+    predictions = model_gradcam.predict(
+        x_batch,
+        verbose=0
+    )
+
+    predicted_labels = np.argmax(predictions, axis=1)
+    true_labels = y_batch.numpy()
+
+    # Chercher la première prédiction incorrecte
+    wrong_indices = np.where(
+        predicted_labels != true_labels
+    )[0]
+
+    if len(wrong_indices) > 0:
+        idx = wrong_indices[0]
+
+        wrong_sample = x_batch[idx:idx+1]
+        wrong_true_label = int(true_labels[idx])
+        wrong_pred_label = int(predicted_labels[idx])
+
+        break
+
+# Vérification
+if wrong_sample is not None:
+
+    print("Exemple incorrect trouvé !")
+    print("Classe réelle :", class_names[wrong_true_label])
+    print("Classe prédite :", class_names[wrong_pred_label])
+
+else:
+    print("Aucune erreur trouvée.")
+
+============================================================
+CELLULE 98/141
+============================================================
+wrong_heatmaps, wrong_predictions, _ = compute_gradcam(
+    wrong_sample,
+    class_index=wrong_pred_label
+)
+
+print("Probabilités :", np.round(wrong_predictions, 4))
+print("Dimensions des heatmaps :", wrong_heatmaps.shape)
+
+============================================================
+CELLULE 98/142
+============================================================
+wrong_heatmaps, wrong_predictions, _ = compute_gradcam(
+    wrong_sample,
+    class_index=wrong_pred_label
+)
+
+print("Probabilités :", np.round(wrong_predictions, 4))
+print("Dimensions des heatmaps :", wrong_heatmaps.shape)
+
+============================================================
+CELLULE 98/143
+============================================================
+import matplotlib.pyplot as plt
+import cv2
+
+fig, axes = plt.subplots(2, 4, figsize=(18, 9))
+
+for i, ax in enumerate(axes.flat):
+
+    original = wrong_sample[0, i, :, :, 0].numpy()
+
+    heatmap = cv2.resize(
+        wrong_heatmaps[i],
+        (original.shape[1], original.shape[0])
+    )
+
+    ax.imshow(original, cmap="gray")
+    ax.imshow(heatmap, cmap="jet", alpha=0.4, vmin=0, vmax=1)
+
+    ax.set_title(f"Phase W{i}")
+    ax.axis("off")
+
+fig.suptitle(
+    f"Grad-CAM — Réelle : {class_names[wrong_true_label]} | "
+    f"Prédite : {class_names[wrong_pred_label]}",
+    fontsize=15
+)
+
+plt.tight_layout()
+plt.show()
+
+============================================================
+CELLULE 98/144
+============================================================
+import matplotlib.pyplot as plt
+import cv2
+import os
+
+fig, axes = plt.subplots(2, 8, figsize=(22, 7))
+
+examples = [
+    (sample, heatmaps, "Correct : ACR2 → ACR2"),
+    (wrong_sample, wrong_heatmaps, "Incorrect : ACR2 → ACR3")
+]
+
+for row, (sequence, cams, title) in enumerate(examples):
+
+    for i in range(8):
+
+        original = sequence[0, i, :, :, 0].numpy()
+
+        resized_cam = cv2.resize(
+            cams[i],
+            (original.shape[1], original.shape[0])
+        )
+
+        axes[row, i].imshow(original, cmap="gray")
+        axes[row, i].imshow(
+            resized_cam,
+            cmap="jet",
+            alpha=0.4,
+            vmin=0,
+            vmax=1
+        )
+
+        axes[row, i].set_title(f"W{i}")
+        axes[row, i].axis("off")
+
+    axes[row, 0].set_ylabel(
+        title,
+        fontsize=11,
+        fontweight="bold"
+    )
+
+plt.suptitle(
+    "Grad-CAM Comparison — CNN-LSTM V2",
+    fontsize=16,
+    fontweight="bold"
+)
+
+plt.tight_layout()
+
+# Sauvegarder la figure pour le rapport
+os.makedirs("../reports", exist_ok=True)
+
+plt.savefig(
+    "../reports/gradcam_comparison.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
+plt.show()
+
+print("Figure sauvegardée : reports/gradcam_comparison.png")
+
+============================================================
+CELLULE 98/145
+============================================================
+# Diagnostic de la répartition au niveau des patientes
+
+print("NOMBRE DE PATIENTES PAR ENSEMBLE")
+print(
+    df_sequences_complete.groupby("split")["patient_id"]
+    .nunique()
+)
+
+print("\nNOMBRE DE SÉQUENCES PAR PATIENTE")
+
+patient_distribution = (
+    df_sequences_complete
+    .groupby(["split", "patient_id"])
+    .agg(
+        nb_sequences=("sequence_id", "count"),
+        nb_classes=("classe", "nunique"),
+        classes=("classe", lambda x: ", ".join(sorted(x.unique())))
+    )
+    .reset_index()
+)
+
+display(patient_distribution)
+
+print("\nDISTRIBUTION DES CLASSES PAR PATIENTE ET PAR ENSEMBLE")
+
+display(
+    df_sequences_complete
+    .groupby(["split", "patient_id", "classe"])
+    .size()
+    .unstack(fill_value=0)
+)
+
+============================================================
+CELLULE 98/146
+============================================================
+print("Colonnes disponibles :")
+print(df_sequences_complete.columns.tolist())
+
+print("\nDimensions du DataFrame :")
+print(df_sequences_complete.shape)
+
+print("\nPremières lignes :")
+display(df_sequences_complete.head())
+
+============================================================
+CELLULE 98/147
+============================================================
+print("Nombre de patientes par ensemble :")
+
+display(
+    df_sequences_complete
+    .groupby("split")["patient_id"]
+    .nunique()
+)
+
+============================================================
+CELLULE 98/148
+============================================================
+# Nombre de séquences et répartition des classes par patiente
+
+patient_distribution = (
+    df_sequences_complete
+    .groupby(["split", "patient_id"])
+    .agg(
+        nb_sequences=("indice", "count"),
+        nb_classes=("classe", "nunique"),
+        classes=("classe", lambda x: ", ".join(sorted(x.unique())))
+    )
+    .reset_index()
+)
+
+print("DISTRIBUTION DES SÉQUENCES PAR PATIENTE")
+display(patient_distribution)
+
+print("\nNOMBRE DE SÉQUENCES PAR CLASSE ET PAR ENSEMBLE")
+
+display(
+    df_sequences_complete
+    .groupby(["split", "classe"])
+    .size()
+    .unstack(fill_value=0)
+)
+
+============================================================
+CELLULE 98/149
+============================================================
+import matplotlib.pyplot as plt
+
+# Vérifier les métriques disponibles
+print("Historique CNN-LSTM V2 :")
+print(history_v2.history.keys())
+
+# Courbes Accuracy et Loss
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+# Accuracy
+axes[0].plot(history_v2.history["accuracy"], label="Train Accuracy")
+axes[0].plot(history_v2.history["val_accuracy"], label="Validation Accuracy")
+axes[0].set_title("CNN-LSTM V2 - Accuracy")
+axes[0].set_xlabel("Epoch")
+axes[0].set_ylabel("Accuracy")
+axes[0].legend()
+axes[0].grid()
+
+# Loss
+axes[1].plot(history_v2.history["loss"], label="Train Loss")
+axes[1].plot(history_v2.history["val_loss"], label="Validation Loss")
+axes[1].set_title("CNN-LSTM V2 - Loss")
+axes[1].set_xlabel("Epoch")
+axes[1].set_ylabel("Loss")
+axes[1].legend()
+axes[1].grid()
+
+plt.tight_layout()
+plt.show()
+
+============================================================
+CELLULE 98/150
+============================================================
+# Afficher l'architecture exacte du CNN-LSTM V2
+
+model_v2.summary()
+
+============================================================
+CELLULE 98/151
+============================================================
+print("DÉTAIL DES COUCHES CNN-LSTM V2\n")
+
+for layer in model_v2.layers:
+
+    if isinstance(layer, keras.layers.Dropout):
+        print(
+            layer.name,
+            "| Dropout rate :", layer.rate
+        )
+
+    elif isinstance(layer, keras.layers.LSTM):
+        print(
+            layer.name,
+            "| Units :", layer.units,
+            "| Dropout :", layer.dropout,
+            "| Recurrent dropout :", layer.recurrent_dropout
+        )
+
+    elif isinstance(layer, keras.layers.BatchNormalization):
+        print(layer.name, "| BatchNormalization")
+
+============================================================
+CELLULE 98/152
+============================================================
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers, regularizers
+
+# ==================================================
+# CNN-LSTM V3 : Architecture régularisée
+# ==================================================
+
+def build_cnn_lstm_v3():
+
+    inputs = keras.Input(
+        shape=(8, 311, 227, 1),
+        name="mri_sequence"
+    )
+
+    # CNN Block 1
+    x = layers.TimeDistributed(
+        layers.Conv2D(
+            16, (3, 3),
+            padding="same",
+            kernel_regularizer=regularizers.l2(1e-4)
+        )
+    )(inputs)
+
+    x = layers.TimeDistributed(layers.BatchNormalization())(x)
+    x = layers.TimeDistributed(layers.Activation("relu"))(x)
+    x = layers.TimeDistributed(layers.MaxPooling2D((2, 2)))(x)
+
+    # CNN Block 2
+    x = layers.TimeDistributed(
+        layers.Conv2D(
+            32, (3, 3),
+            padding="same",
+            kernel_regularizer=regularizers.l2(1e-4)
+        )
+    )(x)
+
+    x = layers.TimeDistributed(layers.BatchNormalization())(x)
+    x = layers.TimeDistributed(layers.Activation("relu"))(x)
+    x = layers.TimeDistributed(layers.MaxPooling2D((2, 2)))(x)
+
+    # CNN Block 3
+    x = layers.TimeDistributed(
+        layers.Conv2D(
+            64, (3, 3),
+            padding="same",
+            kernel_regularizer=regularizers.l2(1e-4)
+        )
+    )(x)
+
+    x = layers.TimeDistributed(layers.BatchNormalization())(x)
+    x = layers.TimeDistributed(layers.Activation("relu"))(x)
+
+    # Extraction des caractéristiques spatiales
+    x = layers.TimeDistributed(
+        layers.GlobalAveragePooling2D()
+    )(x)
+
+    # Dropout avant LSTM
+    x = layers.Dropout(0.3)(x)
+
+    # Analyse temporelle
+    x = layers.LSTM(
+        32,
+        dropout=0.3,
+        recurrent_dropout=0.0,
+        kernel_regularizer=regularizers.l2(1e-4)
+    )(x)
+
+    # Classificateur
+    x = layers.Dense(
+        32,
+        activation="relu",
+        kernel_regularizer=regularizers.l2(1e-4)
+    )(x)
+
+    x = layers.Dropout(0.5)(x)
+
+    outputs = layers.Dense(
+        4,
+        activation="softmax",
+        name="acr_prediction"
+    )(x)
+
+    model = keras.Model(
+        inputs=inputs,
+        outputs=outputs,
+        name="CNN_LSTM_V3"
+    )
+
+    model.compile(
+        optimizer=keras.optimizers.Adam(
+            learning_rate=1e-4
+        ),
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"]
+    )
+
+    return model
+
+
+model_v3 = build_cnn_lstm_v3()
+
+model_v3.summary()
+
+============================================================
+CELLULE 98/153
+============================================================
+from tensorflow.keras.callbacks import (
+    EarlyStopping,
+    ModelCheckpoint,
+    ReduceLROnPlateau
+)
+
+callbacks_v3 = [
+    EarlyStopping(
+        monitor="val_loss",
+        patience=5,
+        restore_best_weights=True,
+        verbose=1
+    ),
+
+    ModelCheckpoint(
+        "../models/best_cnn_lstm_v3.keras",
+        monitor="val_loss",
+        save_best_only=True,
+        verbose=1
+    ),
+
+    ReduceLROnPlateau(
+        monitor="val_loss",
+        factor=0.5,
+        patience=2,
+        min_lr=1e-6,
+        verbose=1
+    )
+]
+
+history_v3 = model_v3.fit(
+    train_dataset,
+    validation_data=val_dataset,
+    epochs=20,
+    callbacks=callbacks_v3
+)

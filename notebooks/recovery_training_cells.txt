@@ -1,0 +1,234 @@
+
+
+==================================================
+CELLULE 98/77
+==================================================
+history = cnn_lstm_model.fit(
+    train_dataset,
+    validation_data=val_dataset,
+    epochs=EPOCHS,
+    callbacks=callbacks
+)
+
+==================================================
+CELLULE 98/85
+==================================================
+from sklearn.utils.class_weight import compute_class_weight
+import numpy as np
+
+classes = np.unique(train_labels)
+
+weights = compute_class_weight(
+    class_weight="balanced",
+    classes=classes,
+    y=train_labels
+)
+
+class_weights = dict(zip(classes, weights))
+
+print("Poids calculés par classe :")
+for classe, poids in class_weights.items():
+    print(f"Classe {classe} : {poids:.3f}")
+
+==================================================
+CELLULE 98/93
+==================================================
+history_v2 = cnn_lstm_v2.fit(
+    train_dataset,
+    validation_data=val_dataset,
+    epochs=20,
+    callbacks=callbacks_v2
+)
+
+==================================================
+CELLULE 98/123
+==================================================
+history_test = model_resnet18.fit(
+    train_dataset_resnet18.take(3),
+    validation_data=val_dataset_resnet18.take(1),
+    epochs=1,
+    verbose=1
+)
+
+==================================================
+CELLULE 98/125
+==================================================
+history_resnet18 = model_resnet18.fit(
+    train_dataset_resnet18,
+    validation_data=val_dataset_resnet18,
+    epochs=1,
+    verbose=1
+)
+
+==================================================
+CELLULE 98/126
+==================================================
+from keras.callbacks import EarlyStopping, ReduceLROnPlateau, ModelCheckpoint
+
+callbacks_resnet18 = [
+    ModelCheckpoint(
+        "../models/best_resnet18.keras",
+        monitor="val_loss",
+        save_best_only=True,
+        verbose=1
+    ),
+    EarlyStopping(
+        monitor="val_loss",
+        patience=5,
+        restore_best_weights=True,
+        verbose=1
+    ),
+    ReduceLROnPlateau(
+        monitor="val_loss",
+        factor=0.5,
+        patience=2,
+        min_lr=1e-6,
+        verbose=1
+    )
+]
+
+history_resnet18 = model_resnet18.fit(
+    train_dataset_resnet18,
+    validation_data=val_dataset_resnet18,
+    epochs=20,
+    callbacks=callbacks_resnet18,
+    verbose=1
+)
+
+==================================================
+CELLULE 98/133
+==================================================
+from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint, ReduceLROnPlateau
+
+callbacks_finetuning = [
+    EarlyStopping(
+        monitor="val_loss",
+        patience=5,
+        restore_best_weights=True,
+        verbose=1
+    ),
+    ModelCheckpoint(
+        "../models/best_resnet18_finetuned.keras",
+        monitor="val_loss",
+        save_best_only=True,
+        verbose=1
+    ),
+    ReduceLROnPlateau(
+        monitor="val_loss",
+        factor=0.5,
+        patience=2,
+        min_lr=1e-7,
+        verbose=1
+    )
+]
+
+history_resnet18_finetuned = model_resnet18.fit(
+    train_dataset_resnet18,
+    validation_data=val_dataset_resnet18,
+    epochs=15,
+    callbacks=callbacks_finetuning
+)
+
+==================================================
+CELLULE 98/134
+==================================================
+import numpy as np
+from sklearn.metrics import (
+    classification_report,
+    confusion_matrix,
+    accuracy_score,
+    f1_score
+)
+
+# Prédictions sur la validation
+y_pred_proba_finetuned = model_resnet18.predict(
+    val_dataset_resnet18
+)
+
+y_pred_finetuned = np.argmax(
+    y_pred_proba_finetuned,
+    axis=1
+)
+
+# Vérifier les dimensions
+print("Nombre de vraies étiquettes :", len(y_val))
+print("Nombre de prédictions :", len(y_pred_finetuned))
+
+# Métriques
+print("\nAccuracy :",
+      accuracy_score(y_val, y_pred_finetuned))
+
+print("Macro-F1 :",
+      f1_score(y_val, y_pred_finetuned, average="macro"))
+
+print("Weighted-F1 :",
+      f1_score(y_val, y_pred_finetuned, average="weighted"))
+
+# Rapport par classe
+print("\nRapport de classification :")
+print(classification_report(
+    y_val,
+    y_pred_finetuned,
+    labels=[0, 1, 2, 3],
+    target_names=["ACR2", "ACR3", "ACR4", "ACR5"],
+    zero_division=0
+))
+
+# Matrice de confusion
+print("\nMatrice de confusion :")
+print(confusion_matrix(
+    y_val,
+    y_pred_finetuned,
+    labels=[0, 1, 2, 3]
+))
+
+==================================================
+CELLULE 98/135
+==================================================
+import pandas as pd
+
+results = [
+    {
+        "Model": "CNN-LSTM V1",
+        "Approach": "CNN from scratch",
+        "Accuracy": 0.4323,
+        "Macro-F1": 0.2773,
+        "Weighted-F1": 0.3100
+    },
+    {
+        "Model": "CNN-LSTM V2",
+        "Approach": "CNN from scratch - Improved",
+        "Accuracy": 0.4173,
+        "Macro-F1": 0.3800,
+        "Weighted-F1": 0.4100
+    },
+    {
+        "Model": "ResNet18",
+        "Approach": "Transfer Learning - Frozen",
+        "Accuracy": 0.1700,
+        "Macro-F1": 0.1100,
+        "Weighted-F1": 0.1300
+    },
+    {
+        "Model": "ResNet18 Fine-tuned",
+        "Approach": "Transfer Learning - Fine-tuning",
+        "Accuracy": 0.1466,
+        "Macro-F1": 0.0989,
+        "Weighted-F1": 0.1205
+    }
+]
+
+df_comparison = pd.DataFrame(results)
+
+display(
+    df_comparison.style
+    .format({
+        "Accuracy": "{:.2%}",
+        "Macro-F1": "{:.2%}",
+        "Weighted-F1": "{:.2%}"
+    })
+    .highlight_max(
+        subset=["Accuracy", "Macro-F1", "Weighted-F1"],
+        color="#c8e6c9"
+    )
+)

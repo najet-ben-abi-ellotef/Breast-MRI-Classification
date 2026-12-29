@@ -1,0 +1,33 @@
+﻿# Environnements Python
+.venv/
+venv/
+env/
+
+# Cache Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Donnees medicales privees
+data/raw/
+data/processed/
+*.npy
+*.npz
+*.dcm
+*.dicom
+
+# Fichiers temporaires
+requirements_temp.txt
+*.log
+.DS_Store
+Thumbs.db
+
+# Configuration locale
+.env
+
+# Modeles volumineux : conserver uniquement le modele utilise par l'application
+models/*.keras
+!models/best_cnn_lstm_v2.keras
